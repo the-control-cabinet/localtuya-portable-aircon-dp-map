@@ -1,0 +1,11 @@
+dp,meaning,type,values_observed,ha_entity,notes
+1,Power,bool,True/False,climate (on/off),
+2,Target temperature (°C),int,20 → 21,climate target,
+3,Current temperature (°C),int,23-24,climate current,Room temperature at the unit
+4,Mode,enum,cold / wet / wind,select (mode),Cool / Dry / Fan (cooling-only unit); non-standard names so mapped via a select rather than the climate preset
+5,Fan speed,enum,low / med / high,select (fan),Non-standard names (not auto/low/middle/high)
+20,Timer / countdown,int,0,not used,Did not change when the on-unit timer was set: timer not exposed
+103,Sleep,bool,True/False,switch (sleep),Only accepted in cold (cool) mode
+107,Target temperature (°F),int,68 → 70,not used,Mirrors DP 2 in Fahrenheit (20 °C = 68 °F; 21 °C ≈ 70 °F)
+109,Current action,int,2 (constant),climate current action,Constant value observed
+110,Swing,bool,True/False,switch (swing),

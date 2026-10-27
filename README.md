@@ -1,0 +1,114 @@
+# Portable Air Conditioner: Tuya Data-Point Map and Local Control in Home Assistant
+
+**Reverse-engineering an undocumented Tuya-based portable air conditioner into a fully local Home Assistant device. Every data point (DP) was mapped by changing one setting at a time on the unit and reading the raw values. The result is controlled over the LAN with LocalTuya, including a workaround for a mode-dependent feature.**
+
+[![YouTube](https://img.shields.io/badge/YouTube-The%20Control%20Cabinet-red?logo=youtube)](https://www.youtube.com/channel/UC5Cupmz7vlfcodpCX7k8iuQ)
+[![Portfolio](https://img.shields.io/badge/Portfolio-the--control--cabinet-24292f?logo=github)](https://github.com/the-control-cabinet)
+![Protocol](https://img.shields.io/badge/Protocol-Tuya%20local%20(LAN)-orange)
+![HA](https://img.shields.io/badge/Home%20Assistant-LocalTuya-41BDF5?logo=homeassistant)
+![Status](https://img.shields.io/badge/Status-Live%20%E2%80%A2%20timer%20DP%20open-yellow)
+
+> **The short version:** the unit had no documentation and its cloud integration only exposed some functions. I pulled its raw data points over the LAN, then changed one setting at a time (power, mode, fan, swing, sleep, temperature, timer) and recorded which DP changed. That gave a **10-DP map**:
+> - a Fahrenheit duplicate of the setpoint
+> - a sleep function the unit only accepts in Cool mode
+> - a timer that **isn't exposed** over the protocol at all
+>
+> HA now controls it locally through LocalTuya. An automation forces Cool whenever sleep is switched on.
+
+**Portfolio position:** Field level · HVAC device integration. It's the domestic equivalent of mapping an undocumented packaged unit's points onto a BMS. Related: [HA integration schedule](https://github.com/the-control-cabinet/home-assistant-integration-schedule)
+
+---
+
+## 1. Objective and scope
+
+| In scope | Out of scope |
+|---|---|
+| Discover and document every data point | Firmware modification |
+| Local LAN control (no cloud dependency) | The unit's IR remote |
+| HA entities: climate, mode/fan selects, swing/sleep switches | Energy metering of the unit |
+| Workaround for mode-dependent behaviour | |
+
+## 2. Method: one variable at a time
+
+```mermaid
+flowchart LR
+    A["Get device ID, IP<br/>and local key"] --> B["Read raw DPs<br/>(tinytuya status)"]
+    B --> C["Change ONE setting<br/>on the unit"]
+    C --> D["Read DPs again<br/>and diff"]
+    D -->|"next setting"| C
+    D --> E["DP map"]
+    E --> F["Configure LocalTuya<br/>entities"]
+```
+
+1. **Credentials:** device ID, LAN IP and local key (kept in secrets; never published). A **static DHCP reservation** keeps the IP fixed, so the integration doesn't break.
+2. **Baseline read** of all DPs ([script](config/tinytuya-status-check.py)), using **protocol version 3.4**.
+3. **Change one thing, re-read, diff:** power, then each mode, fan, swing, sleep, temperature up/down, then the timer.
+4. **Record** each change in the [DP map](data/dp-map.csv).
+
+The same discipline is used when commissioning an undocumented BMS device: exercise each point and watch what changes.
+
+## 3. The data-point map
+
+| DP | Meaning | Type | Values seen | HA entity | Notes |
+|---|---|---|---|---|---|
+| 1 | Power | bool | True / False | climate on/off | |
+| 2 | Target temperature (°C) | int | 20 → 21 | climate target | |
+| 3 | Current temperature (°C) | int | 23-24 | climate current | |
+| 4 | Mode | enum | `cold` / `wet` / `wind` | select (mode) | Cool / Dry / Fan, with non-standard names (cooling-only unit, no heat) |
+| 5 | Fan speed | enum | `low` / `med` / `high` | select (fan) | Non-standard names |
+| 20 | Timer | int | 0 | not used | **Didn't change** when the timer was set on the unit |
+| 103 | Sleep | bool | True / False | switch | **Only accepted in Cool** |
+| 107 | Target temperature (°F) | int | 68 → 70 | not used | Mirrors DP 2: 20 °C = 68 °F, 21 °C ≈ 70 °F |
+| 109 | Current action | int | 2 | climate current action | Constant in all tests |
+| 110 | Swing | bool | True / False | switch | |
+
+## 4. Findings
+
+| Finding | Evidence | Consequence |
+|---|---|---|
+| **Two setpoint DPs** | Raising the temperature moved DP 2 (20 → 21) **and** DP 107 (68 → 70) together | Use DP 2 (°C); ignore DP 107 |
+| **Non-standard enum names** | Mode values `cold/wet/wind`; fan `low/med/high` | LocalTuya's climate presets expect standard names (cool/dry/fan_only, auto/low/middle/high), so mode and fan are exposed as **select** entities rather than forced into climate presets |
+| **Sleep only in Cool** | DP 103 only went True with the unit in `cold` | Automation: sleep on → set Cool first ([YAML](config/automation-sleep-forces-cool.yaml)) |
+| **Timer not exposed** | Setting the on-unit timer (01-24 h) left every DP unchanged | Timer can't be read or set over the protocol; HA automations provide scheduling instead |
+| **"Current action" constant** | DP 109 = 2 throughout | Not useful for live status |
+
+## 5. Home Assistant configuration
+
+All entities below are live and working.
+
+| Entity | Source | Purpose |
+|---|---|---|
+| Climate | DPs 1, 2, 3 (and 109) | On/off, setpoint, room temperature |
+| Select: mode | DP 4 | Cool / Dry / Fan |
+| Select: fan | DP 5 | Fan speed |
+| Switch: swing | DP 110 | Louvre swing |
+| Switch: sleep | DP 103 | Sleep mode (forces Cool) |
+
+**Issues dealt with:**
+
+| Issue | Fix |
+|---|---|
+| Integration dropping when the device's IP changed | Static DHCP reservation |
+| Unavailable/unknown flapping | Fixed by the static DHCP reservation: the device's IP had been changing |
+| Climate presets wouldn't match the unit's names | Separate select entities |
+| Sleep ignored outside Cool | Automation forces Cool |
+| Debug visibility | LocalTuya debug logging enabled during mapping, then turned off |
+
+## 6. Roadmap
+- [ ] Timer DP: confirm it's genuinely unexposed (a cloud-side capture could reveal a DP the local protocol doesn't report).
+- [ ] Use the HA climate entity in the supervisory layer (#3), e.g. cooling interlocked with open windows.
+- [ ] Energy: smart plug or CT to log consumption.
+
+## 7. Skills demonstrated
+
+| Skill | Evidence |
+|---|---|
+| Point discovery on an undocumented device | 10-DP map built by one-variable-at-a-time testing |
+| Protocol integration | Tuya local protocol 3.4 over the LAN |
+| Data typing and engineering units | bool / int / enum; °C vs °F duplicate identified |
+| Handling vendor quirks | Non-standard enums, mode-dependent features, missing timer |
+| Commissioning discipline | Baseline, single change, diff, record |
+
+📺 [The Control Cabinet on YouTube](https://www.youtube.com/channel/UC5Cupmz7vlfcodpCX7k8iuQ)
+
+*Built and documented by James · part of [The Control Cabinet BMS portfolio](https://github.com/the-control-cabinet). MIT Licence.*

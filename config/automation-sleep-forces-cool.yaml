@@ -1,0 +1,17 @@
+# Sleep (DP 103) is only accepted by the unit in Cool mode, so turning sleep on first forces Cool.
+alias: Aircon Sleep - Force Cool Mode
+triggers:
+  - trigger: state
+    entity_id: switch.aircon_sleep            # your sleep switch entity
+    to: "on"
+actions:
+  - action: climate.set_hvac_mode
+    target:
+      entity_id: climate.aircon               # your climate entity
+    data:
+      hvac_mode: cool
+  - delay: "00:00:02"
+  - action: switch.turn_on
+    target:
+      entity_id: switch.aircon_sleep
+mode: single
