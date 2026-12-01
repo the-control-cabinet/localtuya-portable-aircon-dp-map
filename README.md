@@ -14,6 +14,8 @@
 > - a timer that **isn't exposed** over the protocol at all
 >
 > HA now controls it locally through LocalTuya. An automation forces Cool whenever sleep is switched on.
+>
+> **Update (1 Dec 2026):** the default scan interval made LocalTuya **poll** the unit every few seconds, writing ~41 database rows per 5 minutes for values that hadn't changed. The unit pushes its own changes, so a **60 s scan interval** (manual DPs 4, 5, 103 and 110 kept) cut that to none in the next 2 minutes, with no loss of responsiveness. See [section 8](#8-scan-interval-and-database-load-1-dec-2026).
 
 **Portfolio position:** Field level · HVAC device integration. It's the domestic equivalent of mapping an undocumented packaged unit's points onto a BMS. Related: [HA integration schedule](https://github.com/the-control-cabinet/home-assistant-integration-schedule)
 
@@ -112,3 +114,12 @@ All entities below are live and working.
 📺 [The Control Cabinet on YouTube](https://www.youtube.com/channel/UC5Cupmz7vlfcodpCX7k8iuQ)
 
 *Built and documented by James · part of [The Control Cabinet BMS portfolio](https://github.com/the-control-cabinet). MIT Licence.*
+
+
+## 8. Scan interval and database load (1 Dec 2026)
+| Setting | Database rows | Why |
+|---|---|---|
+| Default scan interval | 41 per 5 min (~465 per hour) | LocalTuya polled every DP, and each poll rewrote unchanged values |
+| **60 s scan interval** | 0 in the next 2 min | the unit pushes changes itself; the scan is only a safety net |
+
+Manual DPs 4, 5, 103 and 110 stay configured. This was found with a rows-per-entity query over the last hour of the recorder ([method](https://github.com/the-control-cabinet/ha-areas-dashboards-automations/blob/main/docs/08-housekeeping-audit-and-recorder.md)). The air-con was the largest single writer in the house. Fixing the source beats a recorder exclusion, because history stays available for the values that do change.
