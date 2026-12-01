@@ -15,7 +15,7 @@
 >
 > HA now controls it locally through LocalTuya. An automation forces Cool whenever sleep is switched on.
 >
-> **Update (1 Dec 2026):** the default scan interval made LocalTuya **poll** the unit every few seconds, writing ~41 database rows per 5 minutes for values that hadn't changed. The unit pushes its own changes, so a **60 s scan interval** (manual DPs 4, 5, 103 and 110 kept) cut that to none in the next 2 minutes, with no loss of responsiveness. See [section 8](#8-scan-interval-and-database-load-1-dec-2026).
+> **Update (1 Dec 2026):** the default scan interval made LocalTuya **poll** the unit every few seconds, writing ~41 database rows per 5 minutes for values that hadn't changed. The unit pushes its own changes, so a **60 s scan interval** (manual DPs 4, 5, 103 and 110 kept) stopped the writes at the first check (none in the following 2 minutes, with no loss of responsiveness); a 24-hour row count will confirm it. See [section 8](#8-scan-interval-and-database-load-1-dec-2026).
 
 **Portfolio position:** Field level · HVAC device integration. It's the domestic equivalent of mapping an undocumented packaged unit's points onto a BMS. Related: [HA integration schedule](https://github.com/the-control-cabinet/home-assistant-integration-schedule)
 
@@ -98,7 +98,7 @@ All entities below are live and working.
 
 ## 6. Roadmap
 - [ ] Timer DP: confirm it's genuinely unexposed (a cloud-side capture could reveal a DP the local protocol doesn't report).
-- [ ] Use the HA climate entity in the supervisory layer (#3), e.g. cooling interlocked with open windows.
+- [ ] Use the HA climate entity in the supervisory layer, e.g. cooling interlocked with open windows.
 - [ ] Energy: smart plug or CT to log consumption.
 
 ## 7. Skills demonstrated
@@ -120,6 +120,6 @@ All entities below are live and working.
 | Setting | Database rows | Why |
 |---|---|---|
 | Default scan interval | 41 per 5 min (~465 per hour) | LocalTuya polled every DP, and each poll rewrote unchanged values |
-| **60 s scan interval** | 0 in the next 2 min | the unit pushes changes itself; the scan is only a safety net |
+| **60 s scan interval** | 0 in the next 2 min (first check; 24 h count to confirm) | the unit pushes changes itself; the scan is only a safety net |
 
 Manual DPs 4, 5, 103 and 110 stay configured. This was found with a rows-per-entity query over the last hour of the recorder ([method](https://github.com/the-control-cabinet/ha-areas-dashboards-automations/blob/main/docs/08-housekeeping-audit-and-recorder.md)). The air-con was the largest single writer in the house. Fixing the source beats a recorder exclusion, because history stays available for the values that do change.
