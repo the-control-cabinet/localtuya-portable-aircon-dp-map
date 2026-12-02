@@ -15,7 +15,7 @@
 >
 > HA now controls it locally through LocalTuya. An automation forces Cool whenever sleep is switched on.
 >
-> **Update (1 Dec 2026):** the default scan interval made LocalTuya **poll** the unit every few seconds, writing ~41 database rows per 5 minutes for values that hadn't changed. The unit pushes its own changes, so a **60 s scan interval** (manual DPs 4, 5, 103 and 110 kept) stopped the writes at the first check (none in the following 2 minutes, with no loss of responsiveness); a 24-hour row count will confirm it. See [section 8](#8-scan-interval-and-database-load-1-dec-2026).
+> **Update (2 Dec 2026), correcting 1 Dec:** the default scan interval made LocalTuya poll the unit every few seconds (~465 database rows an hour). A 60 s scan interval was set, and the first check showed no writes, but that was because **LocalTuya had stuck "Unloading" after the options change**, so the unit was simply unavailable. After a restart the climate entity writes **~262 rows an hour** (about one every 14 s, measured over 9.8 h): roughly 45 % fewer than before, not zero. What still drives that rate is being checked. See [section 8](#8-scan-interval-and-database-load-1-2-dec-2026).
 
 **Portfolio position:** Field level · HVAC device integration. It's the domestic equivalent of mapping an undocumented packaged unit's points onto a BMS. Related: [HA integration schedule](https://github.com/the-control-cabinet/home-assistant-integration-schedule)
 
@@ -116,10 +116,13 @@ All entities below are live and working.
 *Built and documented by James · part of [The Control Cabinet BMS portfolio](https://github.com/the-control-cabinet). MIT Licence.*
 
 
-## 8. Scan interval and database load (1 Dec 2026)
+## 8. Scan interval and database load (1-2 Dec 2026)
 | Setting | Database rows | Why |
 |---|---|---|
 | Default scan interval | 41 per 5 min (~465 per hour) | LocalTuya polled every DP, and each poll rewrote unchanged values |
-| **60 s scan interval** | 0 in the next 2 min (first check; 24 h count to confirm) | the unit pushes changes itself; the scan is only a safety net |
+| 60 s scan interval, first check (1 Dec) | ~~0 in the next 2 min~~ **not valid** | the integration was stuck "Unloading" after the options change, so the entity was unavailable and wrote nothing |
+| **60 s scan interval, after a restart (2 Dec, 10:00-19:47)** | **262 per hour** (`climate.` entity) | ~45 % fewer than the default; the rest is the unit's own pushes and/or attribute changes, still to be split |
+
+**Lessons:** a LocalTuya options change can leave the entry stuck "Unloading" until Home Assistant restarts (reloading doesn't clear it); and **a rows count of zero needs the entity's availability checked alongside it**, or an outage looks like a fix.
 
 Manual DPs 4, 5, 103 and 110 stay configured. This was found with a rows-per-entity query over the last hour of the recorder ([method](https://github.com/the-control-cabinet/ha-areas-dashboards-automations/blob/main/docs/08-housekeeping-audit-and-recorder.md)). The air-con was the largest single writer in the house. Fixing the source beats a recorder exclusion, because history stays available for the values that do change.
