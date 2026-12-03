@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.2.0] - 2026-12-03 (batch 24)
+- New section 9: a Tuya window camera tried in LocalTuya (connects and authenticates, reports no data points, never broadcasts so can't reconnect); verdict and lessons.
+
 ## [1.1.2] - 2026-12-02 (batch 23)
 - **Correction:** the 1 Dec "no writes" at a 60 s scan interval was LocalTuya stuck "Unloading" (unit unavailable), not a fix. Measured after a restart: 262 rows/h vs ~465 before (~45 % fewer). Section 8 and the update note rewritten, with the lesson (check availability alongside a zero count).
 

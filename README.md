@@ -126,3 +126,20 @@ All entities below are live and working.
 **Lessons:** a LocalTuya options change can leave the entry stuck "Unloading" until Home Assistant restarts (reloading doesn't clear it); and **a rows count of zero needs the entity's availability checked alongside it**, or an outage looks like a fix.
 
 Manual DPs 4, 5, 103 and 110 stay configured. This was found with a rows-per-entity query over the last hour of the recorder ([method](https://github.com/the-control-cabinet/ha-areas-dashboards-automations/blob/main/docs/08-housekeeping-audit-and-recorder.md)). The air-con was the largest single writer in the house. Fixing the source beats a recorder exclusion, because history stays available for the values that do change.
+
+## 9. When LocalTuya can't help: a Tuya window camera (3 Dec 2026)
+
+The same approach was tried on a Tuya-based window camera (category `cdsxj`), to get a local motion event for bird alerts. The official Tuya integration in HA 2026.12 now creates a camera entity for it and streams through Tuya's cloud (~30 s behind live), but exposes no data points.
+
+| Step | Result |
+|---|---|
+| Auto-discovery | Not found: the camera doesn't broadcast on the LAN |
+| Manual add (device ID, local key from the Tuya developer cloud, LAN IP) | Wrong IP first ("no route to host", a reminder to find devices by MAC, not by name); right IP then "failed to authenticate" until the right protocol version and the full 16-character key were used |
+| Connected and authenticated | "**No datapoints found**": the camera doesn't answer a status request |
+| Standard camera data points added by hand (101-212, incl. 134 motion switch, 115 motion event) | All stayed at -1 (no value); entities unavailable |
+| Log | "Failed to get status" (timeout), then "Disconnected – waiting for discovery broadcast" every minute |
+
+**Verdict:** this camera accepts a local session but shares nothing over it, and because it never broadcasts, LocalTuya can't reconnect after a drop either. Tuya cameras usually do everything over the cloud and their own peer-to-peer link, so this is common. The LocalTuya device was removed; the camera stays on the official cloud integration. Motion for the bird alerts will come from HA-side snapshots, or from Xtend Tuya (to try).
+
+**Lessons:** "connects and authenticates" isn't "works locally"; check that the device answers a status request before adding entities. Find a device's LAN address by its MAC (Tuya's cloud has it in the device's factory information), not by the name a router shows.
+
