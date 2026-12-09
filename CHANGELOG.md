@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.2.1] - 2026-12-09 (batch 34, repo review)
+- README: dated "Where it stands (9 Dec 2026)" line added.
+
 ## [1.2.0] - 2026-12-03 (batch 24)
 - New section 9: a Tuya window camera tried in LocalTuya (connects and authenticates, reports no data points, never broadcasts so can't reconnect); verdict and lessons.
 

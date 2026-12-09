@@ -16,6 +16,8 @@
 > HA now controls it locally through LocalTuya. An automation forces Cool whenever sleep is switched on.
 >
 > **Update (2 Dec 2026), correcting 1 Dec:** the default scan interval made LocalTuya poll the unit every few seconds (~465 database rows an hour). A 60 s scan interval was set, and the first check showed no writes, but that was because **LocalTuya had stuck "Unloading" after the options change**, so the unit was simply unavailable. After a restart the climate entity writes **~262 rows an hour** (about one every 14 s, measured over 9.8 h): roughly 45 % fewer than before, not zero. What still drives that rate is being checked. See [section 8](#8-scan-interval-and-database-load-1-2-dec-2026).
+>
+> **Where it stands (9 Dec 2026):** live: every data point mapped by changing one setting at a time; the timer data point is still open; a Tuya window camera was tried in LocalTuya and doesn't expose data points.
 
 **Portfolio position:** Field level · HVAC device integration. It's the domestic equivalent of mapping an undocumented packaged unit's points onto a BMS. Related: [HA integration schedule](https://github.com/the-control-cabinet/home-assistant-integration-schedule)
 
